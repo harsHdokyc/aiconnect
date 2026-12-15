@@ -99,8 +99,19 @@ export function emailAllowed(email: string, context: AnswerContext): boolean {
 // such as the `null` of a sandboxed frame, has no host of its own.
 function hostAllowed(hostname: string, context: AnswerContext): boolean {
   const own = context.origin ? parsedUrl(context.origin)?.hostname : undefined;
-  return hostname === own || (context.policy?.allowedLinkHosts ?? [])
-    .some((host) => hostname === host || hostname.endsWith(`.${host}`));
+  return hostname === own || (context.policy?.allowedLinkHosts ?? []).map(listedHost)
+    .some((host) => host !== null && (hostname === host || hostname.endsWith(`.${host}`)));
+}
+
+// A host the policy lists, in the form the URL parser gives a link's host: in lower case and in its ASCII form, and
+// without the dot that may end a domain name. Compared as written, `Docs.Example.com`, `bücher.example` or
+// `example.com.` matched no link at all. A listed entry that is more than a host, with a scheme, a port, a path or
+// a user, or that the parser refuses, matches nothing, as before.
+function listedHost(host: string): string | null {
+  if (!/^[^\s/\\?#@:]+$/.test(host)) {
+    return null;
+  }
+  return parsedUrl(`https://${host}`)?.hostname.replace(/\.$/, '') || null;
 }
 
 function parsedUrl(address: string, base?: string): URL | null {
