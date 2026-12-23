@@ -86,7 +86,10 @@ export class TaskSubscription {
   }
 
   // Opens the subscription and gives how it ended. Aborting `signal` closes it and rejects with the signal's reason.
+  // A signal aborted before the wait starts, as by a Stop during the handshake of a page that resumes the task, rejects
+  // at once: it fires no abort event, and the wait would otherwise run to the acknowledgement's end.
   async watch(signal: AbortSignal): Promise<Watched> {
+    signal.throwIfAborted();
     const closing = new AbortController();
     let stopped: () => void = () => {};
     const watched = new Promise<Watched>((resolve, reject) => {

@@ -111,6 +111,26 @@ for (const [revision, serve] of SERVERS) {
     assert.equal(tab.size, 0);
   });
 
+  // A Stop during the handshake of a page that loaded again comes before the wait for the task starts. The timeout
+  // keeps the test short where the wait misses that Stop and runs to the acknowledgement's 60 seconds.
+  test(`a Stop before a resumed ${revision} call's wait starts cancels its task`, { timeout: 10_000 }, async (t) => {
+    const tab = openTab(t);
+    const server = serve();
+    const source = await sourceOn(await listening(server.http, t));
+    const leaving = new AbortController();
+    const left = source.callTool('report', {}, { callId: 'c1', signal: leaving.signal });
+    const taskId = await server.created;
+    await settle();
+    leaving.abort(leftPage());
+    await assert.rejects(left);
+    const stop = new AbortController();
+    stop.abort();
+    await assert.rejects(source.resume('report', 'c1', { signal: stop.signal }));
+    await settle();
+    assert.deepEqual(server.cancels(), [taskId]);
+    assert.equal(tab.size, 0);
+  });
+
   test(`a ${revision} task that fails reads to the model as a tool error`, async (t) => {
     openTab(t);
     const server = serve();
