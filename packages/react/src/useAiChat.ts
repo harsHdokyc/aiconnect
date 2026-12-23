@@ -214,9 +214,10 @@ function useResumedCalls(restored: boolean, chat: ChatState,
 }
 
 // What takes turns back: `reset` starts the conversation again, and the answer it ran and the one that answer stopped
-// keep nothing. `dropFailedTurn` takes back the last turn when it failed before the model asked for any tool and shows
-// no text of its answer, so asking it again does not repeat it; such a turn holds no message of the transcript. A
-// turn whose model asked for tools keeps their calls and results in the conversation.
+// keep nothing. `dropFailedTurn` takes back the last turn when it failed before the model asked for any tool, so asking
+// it again does not repeat it; such a turn holds no message of the transcript, and the words its answer wrote before
+// the failure go with it, since no model read them. A turn whose model asked for tools keeps their calls and results
+// in the conversation.
 function useTakeBacks(chat: ChatState, system: string, forget: () => void) {
   const { transcriptRef, turnStartsRef, restartsRef, runningRef, activeGuardRef, approvalMemoryRef } = chat;
   const { setGuard, setTurns, setFailure, latestTurnsRef } = chat;
@@ -235,7 +236,7 @@ function useTakeBacks(chat: ChatState, system: string, forget: () => void) {
     setGuard, setTurns, setFailure]);
   const dropFailedTurn = useCallback(() => {
     const last = latestTurnsRef.current.at(-1);
-    if (last?.failed && !last.answer) {
+    if (last?.failed) {
       setTurns((current) => current.slice(0, -1));
       turnStartsRef.current = turnStartsRef.current.slice(0, -1);
     }
